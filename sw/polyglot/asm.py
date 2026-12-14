@@ -173,6 +173,11 @@ def _encode(text, side_mode, max_delay, syms):
         text = text[:m.start()].strip()
     if delay < 0 or delay > max_delay:
         raise AsmError(f"delay {delay} out of range (max {max_delay})")
+    # one side pin (modes 1 and 3) takes 0..1, two pins (mode 2) take 0..3;
+    # anything wider would be masked to a different level
+    max_side = 3 if side_mode == 2 else 1
+    if side is not None and side_mode != 0 and not 0 <= side <= max_side:
+        raise AsmError(f"side-set value {side} out of range (max {max_side})")
 
     if side_mode == 0:
         if side is not None:
@@ -293,6 +298,8 @@ def _encode(text, side_mode, max_delay, syms):
         v = _int(args[1], syms)
         if not 0 <= v <= 255:
             raise AsmError("set immediate must be 0..255")
+        if low[0] == "dptr" and v > 127:
+            raise AsmError("set dptr takes an imem address 0..127")
         return word(OP["set"], (SET_DST[low[0]] << 8) | v)
 
     if mnem == "add":

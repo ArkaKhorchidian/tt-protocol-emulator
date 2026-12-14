@@ -93,6 +93,32 @@ class Env:
 
 
 @cocotb.test()
+async def test_asm_rejects_operands_the_hardware_would_truncate(dut):
+    """A side-set value wider than the side-set field, or a DPTR beyond the
+    7-bit instruction-memory address, used to be masked silently: `side 2`
+    under `.side_set 1` assembled as side 0, and `set dptr, 200` pointed the
+    core at word 72."""
+    from polyglot.asm import AsmError
+
+    def rejects(src):
+        try:
+            assemble(src)
+        except AsmError:
+            return True
+        return False
+
+    assert rejects(".side_set 1\n nop side 2"), "1-pin side-set takes 0..1"
+    assert rejects(".side_set 1 opt\n nop side 3"), "optional 1-pin side-set takes 0..1"
+    assert rejects(".side_set 2\n nop side 4"), "2-pin side-set takes 0..3"
+    assert rejects("set dptr, 128"), "DPTR is a 7-bit imem address"
+    # in-range values still assemble to the same words
+    assert assemble(".side_set 1\n nop side 1").words[0] >> 14 & 3 == 1
+    assert assemble(".side_set 2\n nop side 3").words[0] >> 14 & 3 == 3
+    assert assemble("set dptr, 127").words[0] & 0xFF == 127
+    assert assemble("set x, 255").words[0] & 0xFF == 255
+
+
+@cocotb.test()
 async def test_uart(dut):
     """UART TX on uo[2] looped back into an RX core, plus an external RX."""
     env = await Env(dut).start()
