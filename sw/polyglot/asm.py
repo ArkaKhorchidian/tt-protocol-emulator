@@ -124,6 +124,11 @@ def assemble(src, origin=0):
             elif d == ".wrap":
                 wrap = pc - 1
             elif d == ".origin":
+                # A Program is one contiguous block loaded at `origin`;
+                # moving it after code or labels would misplace both.
+                if items or labels:
+                    raise AsmError(f"line {lineno}: .origin must come before "
+                                   "the first instruction or label")
                 pc = origin = _int(parts[1], defines)
             elif d == ".define":
                 defines[parts[1]] = _int(parts[2], defines)

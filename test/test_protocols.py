@@ -191,3 +191,26 @@ async def test_i2c_eeprom(dut):
     assert nack == [1], nack
     dut._log.info("bus log: " + " ".join(dev.log))
     env.finish()
+
+
+@cocotb.test()
+async def test_asm_origin_must_precede_code(dut):
+    """A Program is one contiguous block loaded at `origin`. An `.origin`
+    after code used to be accepted and simply moved the whole block, so the
+    instructions written before it were loaded at the wrong address and
+    their labels pointed somewhere else."""
+    from polyglot.asm import AsmError
+
+    for src in ("  set x, 1\n.origin 10\n  set y, 2\n",
+                "start:\n.origin 32\n  jmp start\n"):
+        try:
+            prog = assemble(src)
+        except AsmError:
+            continue
+        raise AssertionError(f"accepted misplaced .origin: origin={prog.origin} "
+                             f"words={prog.words} labels={prog.labels}")
+
+    # the supported form is unchanged
+    prog = assemble(".program p\n.origin 32\nstart:\n  jmp start\n")
+    assert prog.origin == 32 and prog.labels["start"] == 32
+    assert prog.words[0] & 0x7F == 32
